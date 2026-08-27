@@ -1,0 +1,177 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model Tenant {
+  id  String @id @default(uuid())
+  name String
+  slug String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users User[]
+  apikeys ApiKey[]
+  customer Customer[]
+  event Event[]
+  template Template[]
+  message Message[]
+}
+
+model User{
+  id String @id @default(uuid())
+  name String
+  email String
+  role String @default("member")
+  passwordHash String
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId],references: [id])
+  createdAt DateTime @default(now())
+}
+
+model ApiKey{
+  id String @id @default(uuid())
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId],references: [id])
+  name String
+  keyHash String
+  lastUsed DateTime?
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+}
+
+
+model Customer {
+  id String @id @default(uuid())
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId],references: [id])
+  name String?
+  email String?
+  phone String?
+  metadata Json @default("{}")
+  externalId String?
+  message Message[]
+  event Event[]
+  createdAt DateTime @default(now())
+  updatedt DateTime @updatedAt
+}
+
+
+model Event{
+  id String @id @default(uuid())
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId],references: [id])
+  type String
+  idempotencyKey String
+  payload Json @default("{}")
+  customerId String
+  customer Customer @relation(fields: [customerId],references: [id])
+  createdAt DateTime @default(now())
+  message Message[]
+
+}
+
+
+model Template{
+  id String @id @default(uuid())
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId],references: [id])
+  name String
+  eventtype String
+  channel String
+  status  Status @default(DRAFT)
+  templateVersion TemplateVersion[]
+  message Message[]
+
+  createdAt DateTime @default(now())
+}
+
+enum Status{
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+
+model TemplateVersion {
+  id String @id @default(uuid())
+
+  templateId String
+  template   Template @relation(fields: [templateId], references: [id])
+
+  version Int
+
+  subject String?
+  body    String
+  variables Json @default("{}")
+
+  createdAt DateTime @default(now())
+
+}
+
+
+model Message {
+  id String @id @default(uuid())
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  eventId String?
+  event   Event? @relation(fields: [eventId], references: [id])
+
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  templateId String?
+  template   Template? @relation(fields: [templateId], references: [id])
+
+  channel   String
+  recipient String
+
+  subject String?
+  body    String
+
+  status String @default("queued")
+
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  deliveredAt DateTime?
+  failedAt    DateTime?
+  attempts MessageAttempt[]
+
+  createdAt DateTime @default(now())
+
+}
+
+
+
+model MessageAttempt {
+  id String @id @default(uuid())
+
+  messageId String
+  message   Message @relation(fields: [messageId], references: [id])
+
+  attemptNumber Int
+
+  providerMessageId String?
+  status            String
+
+  errorCode    String?
+  errorMessage String?
+
+  response Json?
+
+  attemptedAt DateTime @default(now())
+
+}
